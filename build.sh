@@ -16,6 +16,6 @@ cat > docs/index.html <<'H'
 <!DOCTYPE html><meta charset="utf-8"><title>Garabatea</title>
 <body style="font-family:sans-serif;padding:2em"><h1>Garabatea</h1>
 <p>El mando se abre escaneando el QR que muestra la app de la TV.</p>
-<p><a href="tv/?local=1">Probar TV en el navegador</a> (modo local, sin internet)</p></body>
+<p><a href="tv/">Abrir la pantalla de juego (TV) en este navegador</a></p></body>
 H
 echo "build OK"

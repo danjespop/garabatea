@@ -17,7 +17,8 @@
   // ---------- pantallas ----------
   var SCREENS = ['s-join', 's-lobby', 's-msg', 's-ready', 's-draw', 's-guess', 's-end'];
   function show(id) { SCREENS.forEach(function (s) { $(s).className = $(s).className.replace(/ ?\bon\b/, '') + (s === id ? ' on' : ''); }); if (id === 's-draw') fitCanvas(); }
-  function setStatus(t) { $('status').textContent = t || ''; $('status').className = 'status' + (t ? ' on' : ''); }
+  var LOCAL_WARN = 'MODO DE PRUEBAS (?local=1): solo conecta con una TV abierta en este mismo navegador. Quita «?local=1» de la dirección.';
+  function setStatus(t) { if (!t && PictoNet.isLocal) t = LOCAL_WARN; $('status').textContent = t || ''; $('status').className = 'status' + (t ? ' on' : ''); }
   // mensaje bajo el botón Entrar (siempre visible en la pantalla de entrada)
   function joinMsg(t, info) { $('joinMsg').textContent = t || ''; $('joinMsg').className = 'joinMsg' + (info ? ' info' : ''); }
   var joinTimer = null;
@@ -69,6 +70,7 @@
   }
 
   // ---------- entrada ----------
+  setStatus('');
   $('nameIn').value = store.get('picto-name') || '';
   if (room) $('roomRow').style.display = 'none'; else $('roomIn').value = '';
   $('btnJoin').onclick = function () {

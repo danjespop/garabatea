@@ -119,7 +119,7 @@
   }
 
   PictoNet.host(room, {
-    onReady: function () { setBanner(''); },
+    onReady: function () { if (!PictoNet.isLocal) setBanner(''); },
     onError: function (e) {
       if (e && e.type === 'unavailable-id') { location.reload(); return; }
       setBanner('Sin conexión con el servicio de emparejamiento (' + (e && e.type || 'error') + '). Revisa internet en la TV.');
@@ -167,6 +167,7 @@
     $('logo').innerHTML = h;
   })();
 
+  if (PictoNet.isLocal) setBanner('MODO DE PRUEBAS (?local=1): las tablets NO pueden conectarse. Abre esta página sin «?local=1».');
   var url = padUrl();
   var qr = qrcode(0, 'M'); qr.addData(url); qr.make();
   $('qr').src = qr.createDataURL(10, 0);
