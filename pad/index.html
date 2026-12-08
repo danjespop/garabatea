@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Garabatea · Mando</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1b1b6b">
+<link rel="stylesheet" href="pad.css">
+</head>
+<body>
+<div id="app">
+  <div class="bg"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+  <div id="status" class="status"></div>
+  <div id="pConf" class="confetti"></div>
+
+  <!-- Entrar -->
+  <section id="s-join" class="screen center">
+    <div class="logo" id="logo"></div>
+    <p class="tag">¡Dibuja, adivina y gana!</p>
+    <div id="roomRow" class="row"><label>Código de sala</label><input id="roomIn" maxlength="9" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH"></div>
+    <div class="row"><label>Tu nombre</label><input id="nameIn" maxlength="14" autocomplete="off" autocorrect="off" placeholder="¿Cómo te llamas?"></div>
+    <button id="btnJoin" class="big primary">🎨 ¡Entrar!</button>
+  </section>
+
+  <!-- Sala -->
+  <section id="s-lobby" class="screen scroll">
+    <div class="lobbyTop"><h2>Sala <b id="roomLbl"></b></h2></div>
+    <ul id="plist" class="plist"></ul>
+
+    <div id="cfgHost">
+      <div class="card">
+        <h3>🎮 Modo de juego</h3>
+        <div class="seg" id="segMode">
+          <button data-v="teams">👫 Por parejas</button>
+          <button data-v="ffa">🙋 Individual</button>
+        </div>
+        <p class="note" id="modeNote"></p>
+      </div>
+
+      <div class="card">
+        <div class="grid2">
+          <div><h3>👥 Jugadores máx.</h3><div class="stepper" data-k="maxPlayers" data-min="2" data-max="12" data-inc="1"><button>−</button><b></b><button>+</button></div></div>
+          <div><h3>🔁 Rondas</h3><div class="stepper" data-k="rounds" data-min="1" data-max="10" data-inc="1"><button>−</button><b></b><button>+</button></div></div>
+          <div><h3>⏱ Tiempo (s)</h3><div class="stepper" data-k="seconds" data-min="20" data-max="180" data-inc="5"><button>−</button><b></b><button>+</button></div></div>
+          <div><h3>⏬ Baja por ronda (s)</h3><div class="stepper" data-k="step" data-min="0" data-max="30" data-inc="5"><button>−</button><b></b><button>+</button></div></div>
+        </div>
+        <p class="note" id="timeNote"></p>
+      </div>
+
+      <div class="card">
+        <h3>🎂 Edad de las palabras</h3>
+        <div class="seg" id="segAge"></div>
+        <h3>🌶 Dificultad</h3>
+        <div class="seg" id="segLevel">
+          <button data-v="facil">😀 Fácil</button>
+          <button data-v="media">🤔 Media</button>
+          <button data-v="dificil">🥵 Difícil</button>
+          <button data-v="mixta">🎲 Mezcla</button>
+        </div>
+        <p class="note" id="wordNote"></p>
+      </div>
+
+      <button id="btnStart" class="big primary go">🚀 ¡Empezar partida!</button>
+      <p id="startErr" class="err"></p>
+    </div>
+    <div id="cfgGuest"><div class="card"><p class="note" id="guestNote"></p></div></div>
+  </section>
+
+  <!-- Mensajes genéricos -->
+  <section id="s-msg" class="screen center">
+    <div id="msgEmoji" class="emoji"></div>
+    <div id="msgTitle" class="msgTitle"></div>
+    <div id="msgBody" class="msgBody"></div>
+    <div id="msgWord" class="msgWord"></div>
+  </section>
+
+  <!-- Dibujante: preparado -->
+  <section id="s-ready" class="screen center">
+    <div class="emoji">🖍️</div>
+    <div class="msgTitle">¡Te toca dibujar!</div>
+    <div id="readyWho" class="msgBody"></div>
+    <button id="btnReady" class="big primary go">👀 Ver palabra y empezar</button>
+  </section>
+
+  <!-- Dibujante: lienzo -->
+  <section id="s-draw" class="screen">
+    <div class="drawLayout">
+      <div class="drawMain">
+        <div class="drawHead">
+          <div class="wordChip"><small>Dibuja</small><b id="drawWord"></b></div>
+          <div id="dRing" class="ringS"></div>
+        </div>
+        <div id="canvasHost" class="canvasHost"><div class="frameS"><canvas id="pad" width="1000" height="750"></canvas></div></div>
+      </div>
+      <div class="tools">
+        <div id="colors" class="colors"></div>
+        <div id="sizes" class="sizes"></div>
+        <div class="acts">
+          <button id="btnUndo">↩️ Deshacer</button>
+          <button id="btnClear">🗑️ Borrar</button>
+          <button id="btnSkip">⏭️ Pasar</button>
+          <button id="btnMark" class="ok">✅ Lo han dicho</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Adivinador -->
+  <section id="s-guess" class="screen center">
+    <div id="gRing" class="ringL"></div>
+    <div id="gWho" class="msgBody"></div>
+    <div id="gHint" class="tiles"></div>
+    <form id="gForm" class="gform" autocomplete="off">
+      <input id="gIn" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Escribe tu respuesta">
+      <button class="big primary" type="submit">Enviar ✈️</button>
+    </form>
+    <div id="gFeed" class="feed"></div>
+  </section>
+
+  <!-- Fin -->
+  <section id="s-end" class="screen center">
+    <div class="emoji">🏆</div>
+    <h2>¡Fin de la partida!</h2>
+    <ol id="ranking" class="ranking"></ol>
+    <button id="btnAgain" class="big primary go">🔄 Otra partida</button>
+  </section>
+</div>
+<script src="shared/peerjs.min.js"></script>
+<script src="shared/config.js"></script>
+<script src="shared/net.js"></script>
+<script src="shared/ui.js"></script>
+<script src="pad.js"></script>
+</body>
+</html>

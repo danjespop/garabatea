@@ -1,0 +1,16 @@
+{
+  "id": "com.danjespop.garabatea",
+  "version": "1.0.0",
+  "vendor": "danjespop",
+  "type": "web",
+  "main": "index.html",
+  "title": "Garabatea",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgImage": "splash.png",
+  "splashBackground": "splash.png",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "uiRevision": 2,
+  "requiredACG": []
+}

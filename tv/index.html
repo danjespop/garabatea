@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Garabatea</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tv.css">
+</head>
+<body>
+<div id="stage">
+  <div class="bg"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="blob b4"></i><i class="blob b5"></i></div>
+
+  <section id="s-lobby" class="screen">
+    <div class="left">
+      <div class="logo" id="logo"></div>
+      <p class="lead">¡Escanea el QR con tu tablet y a garabatear!</p>
+      <div class="qrcard"><div class="qrinner"><img id="qr" alt="QR"></div></div>
+      <p class="room">Sala <b id="room">----</b></p>
+      <p class="url" id="url"></p>
+    </div>
+    <div class="right">
+      <h2>Jugadores <span id="pcount"></span></h2>
+      <ul id="plist" class="plist"></ul>
+      <p id="cfg" class="cfg"></p>
+      <p id="lobbyHint" class="hint"></p>
+    </div>
+  </section>
+
+  <section id="s-game" class="screen">
+    <header class="topbar">
+      <div class="who">
+        <div class="chip" id="roundChip"></div>
+        <div id="turnInfo" class="turninfo"></div>
+      </div>
+      <div id="ring" class="ring"></div>
+    </header>
+    <div class="gamebody">
+      <div class="boardwrap">
+        <div class="frame">
+          <canvas id="board" width="1000" height="750"></canvas>
+          <i class="tape t1"></i><i class="tape t2"></i>
+          <div id="overlay" class="overlay"></div>
+        </div>
+        <div id="hint" class="tiles"></div>
+      </div>
+      <aside class="side">
+        <h3>Marcador</h3>
+        <ul id="scores" class="scores"></ul>
+        <h3>Esta ronda</h3>
+        <ul id="guessers" class="guessers"></ul>
+      </aside>
+    </div>
+  </section>
+
+  <section id="s-end" class="screen">
+    <h1 class="endtitle">🏆 ¡Fin de la partida!</h1>
+    <div id="podium" class="podium"></div>
+    <ol id="ranking" class="ranking"></ol>
+    <p class="hint">El anfitrión puede empezar otra partida desde su tablet.</p>
+  </section>
+
+  <div id="confetti" class="confetti"></div>
+  <div id="banner" class="banner"></div>
+</div>
+
+<script src="shared/peerjs.min.js"></script>
+<script src="shared/qrcode.js"></script>
+<script src="shared/config.js"></script>
+<script src="shared/words.js"></script>
+<script src="shared/game.js"></script>
+<script src="shared/net.js"></script>
+<script src="shared/ui.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
