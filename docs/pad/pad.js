@@ -18,6 +18,9 @@
   var SCREENS = ['s-join', 's-lobby', 's-msg', 's-ready', 's-draw', 's-guess', 's-end'];
   function show(id) { SCREENS.forEach(function (s) { $(s).className = $(s).className.replace(/ ?\bon\b/, '') + (s === id ? ' on' : ''); }); if (id === 's-draw') fitCanvas(); }
   function setStatus(t) { $('status').textContent = t || ''; $('status').className = 'status' + (t ? ' on' : ''); }
+  // mensaje bajo el botón Entrar (siempre visible en la pantalla de entrada)
+  function joinMsg(t, info) { $('joinMsg').textContent = t || ''; $('joinMsg').className = 'joinMsg' + (info ? ' info' : ''); }
+  var joinTimer = null;
   function msg(title, body, word, emoji) {
     $('msgEmoji').textContent = emoji || '👀';
     $('msgTitle').textContent = title || ''; $('msgBody').textContent = body || ''; $('msgWord').textContent = word || ''; show('s-msg');
@@ -29,14 +32,21 @@
     if (client) { try { client.close(); } catch (e) {} client = null; }
     clearTimeout(retryTimer);
     client = PictoNet.client(room, {
-      onOpen: function () { lastRx = Date.now(); setStatus(''); send({ t: 'join', pid: pid, name: $('nameIn').value }); },
+      onOpen: function () { lastRx = Date.now(); setStatus(''); joinMsg('Conectado, entrando…', true); send({ t: 'join', pid: pid, name: $('nameIn').value }); },
       onMessage: onMessage,
-      onClose: lost, onError: lost
+      onClose: function () { lost(); }, onError: function (e) { lost(e); }
     });
   }
-  function lost() {
-    if (!joined) { setStatus('No encuentro la sala ' + room + '. ¿Está abierta la app en la TV?'); }
-    else setStatus('Reconectando con la TV…');
+  function lost(e) {
+    var type = e && e.type ? e.type : '';
+    if (!joined) {
+      var m;
+      if (type === 'peer-unavailable') m = 'No existe la sala ' + room.slice(0, 4) + '-' + room.slice(4) + '. Mira el código que muestra la TV ahora mismo (cambia si se recarga la página de la TV).';
+      else if (type === 'network' || type === 'server-error' || type === 'socket-error' || type === 'socket-closed') m = 'No llego al servicio de emparejamiento (' + type + '). Comprueba que la tablet tiene internet.';
+      else m = 'No consigo conectar con la TV' + (type ? ' (' + type + ')' : '') + '. Reintentando…';
+      joinMsg(m);
+      show('s-join');
+    } else setStatus('Reconectando con la TV…');
     clearTimeout(retryTimer);
     retryTimer = setTimeout(connect, 2500);
   }
@@ -48,9 +58,9 @@
 
   function onMessage(m) {
     lastRx = Date.now();
-    if (m.t === 'welcome') { joined = true; setStatus(''); }
+    if (m.t === 'welcome') { joined = true; setStatus(''); joinMsg(''); clearTimeout(joinTimer); }
     else if (m.t === 'denied') {
-      joined = false; clearTimeout(retryTimer); if (client) client.close(); client = null; setStatus('');
+      joined = false; clearTimeout(retryTimer); clearTimeout(joinTimer); if (client) client.close(); client = null; setStatus(''); joinMsg('');
       msg(m.reason === 'full' ? 'Sala llena' : 'La partida ya ha empezado', 'Espera a que termine o pide al anfitrión otra partida.', '', '🚪');
     }
     else if (m.t === 'view') { view = m.v; render(); }
@@ -63,13 +73,16 @@
   if (room) $('roomRow').style.display = 'none'; else $('roomIn').value = '';
   $('btnJoin').onclick = function () {
     var n = $('nameIn').value.replace(/^\s+|\s+$/g, '');
-    if (!n) { $('nameIn').focus(); return; }
-    if (!room) room = $('roomIn').value.toUpperCase();
+    if (!room || $('roomRow').style.display !== 'none') room = $('roomIn').value.toUpperCase().replace(/[^A-Z0-9]/g, '') || room;
     room = room.replace(/[^A-Z0-9]/g, '');
-    if (room.length !== 8) { $('roomIn').focus(); return; }
+    if (room.length !== 8) { joinMsg('Escribe el código de sala de 8 letras y números que aparece en la TV (por ejemplo ABCD-EFGH).'); $('roomRow').style.display = 'block'; $('roomIn').focus(); return; }
+    if (!n) { joinMsg('Escribe tu nombre para entrar.'); $('nameIn').focus(); return; }
     store.set('picto-name', n);
     $('roomLbl').textContent = room;
-    setStatus('Conectando…'); connect();
+    joinMsg('Conectando con la sala ' + room.slice(0, 4) + '-' + room.slice(4) + '…', true);
+    clearTimeout(joinTimer);
+    joinTimer = setTimeout(function () { if (!joined) joinMsg('Sigue sin conectar. Comprueba que la TV muestra el código ' + room.slice(0, 4) + '-' + room.slice(4) + ' y que ambos tenéis internet. Sigo reintentando…'); }, 12000);
+    connect();
   };
   (function () {
     var t = 'Garabatea', h = '';

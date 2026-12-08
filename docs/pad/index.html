@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1b1b6b">
-<link rel="stylesheet" href="pad.css">
+<link rel="stylesheet" href="pad.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -23,6 +23,7 @@
     <div id="roomRow" class="row"><label>Código de sala</label><input id="roomIn" maxlength="9" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH"></div>
     <div class="row"><label>Tu nombre</label><input id="nameIn" maxlength="14" autocomplete="off" autocorrect="off" placeholder="¿Cómo te llamas?"></div>
     <button id="btnJoin" class="big primary">🎨 ¡Entrar!</button>
+    <p id="joinMsg" class="joinMsg"></p>
   </section>
 
   <!-- Sala -->
@@ -129,9 +130,9 @@
   </section>
 </div>
 <script src="shared/peerjs.min.js"></script>
-<script src="shared/config.js"></script>
-<script src="shared/net.js"></script>
-<script src="shared/ui.js"></script>
-<script src="pad.js"></script>
+<script src="shared/config.js?v=2"></script>
+<script src="shared/net.js?v=2"></script>
+<script src="shared/ui.js?v=2"></script>
+<script src="pad.js?v=2"></script>
 </body>
 </html>
