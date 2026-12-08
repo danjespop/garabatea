@@ -99,6 +99,7 @@
       case 'config': game.setConfig(pid, m); break;
       case 'ready': game.begin(pid); break;
       case 'skip': game.skip(pid); break;
+      case 'hint': game.hint(pid); break;
       case 'mark': game.markCorrect(pid); break;
       case 'again': game.playAgain(pid); break;
       case 'guess':
@@ -243,7 +244,7 @@
     prev.secs = v.secondsLeft;
 
     // letras
-    if (v.phase === 'draw' || v.phase === 'ready') $('hint').innerHTML = U.tiles(v.hint || '');
+    if (v.phase === 'draw' || v.phase === 'ready') $('hint').innerHTML = (v.hint ? U.tiles(v.hint) : '') + (v.publicCat ? '<div class="pubcat">💡 Pista: ' + esc(v.publicCat) + '</div>' : '');
     else $('hint').innerHTML = '';
 
     // marcador (con efecto al subir)
@@ -262,7 +263,7 @@
     h = '<li class="draw">' + U.avatar(t.drawerName, di, 40) + '✏️ ' + esc(t.drawerName) + ' dibuja</li>';
     for (i = 0; i < t.guessers.length; i++) {
       var g = t.guessers[i];
-      h += '<li class="' + (g.done ? 'ok' : '') + '">' + U.avatar(g.name, idxOf(g.id), 40) + (g.done ? '✔ ' + esc(g.name) + ' +' + g.pts : '🤔 ' + esc(g.name)) + '</li>';
+      h += '<li class="' + (g.done ? 'ok' : '') + '">' + U.avatar(g.name, idxOf(g.id), 40) + (g.done ? '✔ ' + esc(g.name) + ' +' + g.pts : '🤔 ' + esc(g.name)) + (g.hinted && !g.done ? ' 💡' : '') + '</li>';
     }
     $('guessers').innerHTML = h;
 

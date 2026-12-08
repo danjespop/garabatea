@@ -3,6 +3,8 @@
 (function () {
   var REVEAL_MS = 6000;
   var MIN_SECONDS = 15;
+  var AUTO_HINT_AT = 5; // si a falta esta cifra de segundos nadie ha pedido pista, se muestra a todos
+  var HINT_PENALTY = 5; // puntos que resta usar la pista (mínimo 5 al acertar)
 
   function norm(s) {
     s = String(s || '').toLowerCase();
@@ -32,7 +34,7 @@
   function Game(words, opts) {
     opts = opts || {};
     this.words = words; // { ages: { id: { name, levels: { facil: [], media: [], dificil: [] } } } }
-    this.config = { mode: 'teams', maxPlayers: 8, rounds: 3, seconds: 60, step: 10, age: null, level: 'media' };
+    this.config = { mode: 'teams', maxPlayers: 8, rounds: 3, seconds: 60, step: 10, age: null, level: 'media', showBlanks: true, hints: true };
     var ids = Object.keys(words.ages);
     this.config.age = words.ages.jovenes ? 'jovenes' : ids[0];
     this.now = opts.now || function () { return Date.now(); };
@@ -57,6 +59,9 @@
     this.turnIdx = -1;
     this.turn = null;
     this.word = null;
+    this.cat = '';
+    this.hinted = {};
+    this.autoHint = false;
     this.used = {};
     this.scores = {};
     this.correct = {};
@@ -119,6 +124,8 @@
     var k = this.config;
     function num(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); }
     if (c.mode === 'teams' || c.mode === 'ffa') k.mode = c.mode;
+    if (typeof c.showBlanks === 'boolean') k.showBlanks = c.showBlanks;
+    if (typeof c.hints === 'boolean') k.hints = c.hints;
     k.maxPlayers = Math.max(num(c.maxPlayers, 2, 12, k.maxPlayers), this.players.length);
     k.rounds = num(c.rounds, 1, 10, k.rounds);
     k.seconds = num(c.seconds, 20, 180, k.seconds);
@@ -191,9 +198,10 @@
     var pool = this.pool();
     var free = pool.filter(function (w) { return !this.used[w]; }, this);
     if (!free.length) { this.used = {}; free = pool.slice(); }
-    var w = free[Math.floor(this.rand() * free.length)];
-    this.used[w] = true;
-    return w;
+    var raw = free[Math.floor(this.rand() * free.length)];
+    this.used[raw] = true;
+    var i = raw.indexOf('|');
+    return i < 0 ? { w: raw, c: '' } : { w: raw.slice(0, i), c: raw.slice(i + 1) };
   };
 
   Game.prototype.nextTurn = function () {
@@ -206,7 +214,8 @@
       return;
     }
     this.turn = this.turns[this.turnIdx];
-    this.word = this.pickWord();
+    var e = this.pickWord();
+    this.word = e.w; this.cat = e.c; this.hinted = {}; this.autoHint = false;
     this.correct = {};
     this.skips = 0;
     this.phase = 'ready';
@@ -228,7 +237,8 @@
     if ((this.phase !== 'draw' && this.phase !== 'ready') || !this.turn || pid !== this.turn.drawerId) return;
     if (this.skips >= 1) return;
     this.skips++;
-    this.word = this.pickWord();
+    var e = this.pickWord();
+    this.word = e.w; this.cat = e.c; this.hinted = {}; this.autoHint = false;
     this.onEvent('clear');
     this.onChange();
   };
@@ -241,11 +251,20 @@
   Game.prototype.award = function (guesserId) {
     var left = Math.max(0, this.deadline - this.now()) / 1000;
     var pts = 10 + Math.floor(10 * left / this.turnSeconds);
+    if (this.hinted[guesserId]) pts = Math.max(5, pts - HINT_PENALTY);
     this.correct[guesserId] = pts;
     this.scores[this.entityOf(guesserId)] += pts;
     if (this.mode === 'ffa') this.scores['p' + this.turn.drawerId] += 5; // el dibujante cobra por cada acierto
     var all = this.turn.guesserIds.every(function (g) { return this.correct[g] !== undefined; }, this);
     if (all) this.finishTurn('all'); else this.onChange();
+  };
+
+  // El adivinador pide la categoría de la palabra; si luego acierta, cobra HINT_PENALTY puntos menos
+  Game.prototype.hint = function (pid) {
+    if (this.phase !== 'draw' || !this.turn || !this.config.hints || !this.cat) return;
+    if (this.turn.guesserIds.indexOf(pid) < 0 || this.correct[pid] !== undefined || this.hinted[pid]) return;
+    this.hinted[pid] = true;
+    this.onChange();
   };
 
   Game.prototype.guess = function (pid, text) {
@@ -275,7 +294,17 @@
     if (this.phase === 'draw') {
       var s = Math.max(0, Math.ceil((this.deadline - t) / 1000));
       if (t >= this.deadline) this.finishTurn('time');
-      else if (s !== this.secondsLeft) { this.secondsLeft = s; this.onChange(); }
+      else {
+        var changed = false;
+        if (s !== this.secondsLeft) { this.secondsLeft = s; changed = true; }
+        // a 5 s del final, si nadie ha usado la pista, se muestra a todos y se resta puntos a todos los que acierten después
+        if (s <= AUTO_HINT_AT && !this.autoHint && this.config.hints && this.cat && Object.keys(this.hinted).length === 0) {
+          this.autoHint = true;
+          for (var i = 0; i < this.turn.guesserIds.length; i++) this.hinted[this.turn.guesserIds[i]] = true;
+          changed = true;
+        }
+        if (changed) this.onChange();
+      }
     } else if (this.phase === 'reveal' && t >= this.revealUntil) {
       this.nextTurn();
     }
@@ -329,7 +358,7 @@
       v.turn = {
         idx: this.turnIdx + 1, total: this.turns.length, round: this.turn.round + 1,
         drawerId: d, drawerName: this.nameOf(d),
-        guessers: this.turn.guesserIds.map(function (g) { return { id: g, name: self.nameOf(g), done: self.correct[g] !== undefined, pts: self.correct[g] || 0 }; })
+        guessers: this.turn.guesserIds.map(function (g) { return { id: g, name: self.nameOf(g), done: self.correct[g] !== undefined, pts: self.correct[g] || 0, hinted: !!self.hinted[g] }; })
       };
       if (pid === d) v.role = 'drawer';
       else if (this.turn.guesserIds.indexOf(pid) >= 0) v.role = 'guesser';
@@ -337,10 +366,17 @@
       if (this.phase === 'ready' && pid === d) show = false;
       v.word = show ? this.word : null;
       if (this.phase === 'draw' || this.phase === 'ready') {
-        v.hint = this.word.replace(/[^ \-]/g, '_');
+        v.hint = this.config.showBlanks ? this.word.replace(/[^ \-]/g, '_') : null;
       }
       v.endReason = this.endReason;
       v.canMark = this.mode === 'teams';
+      v.autoHint = this.autoHint;
+      v.publicCat = this.autoHint && this.phase === 'draw' ? this.cat : null;
+      if (v.role === 'guesser' && this.phase === 'draw') {
+        v.hintCat = this.hinted[pid] ? this.cat : null;
+        v.canHint = this.config.hints && !!this.cat && !this.hinted[pid] && this.correct[pid] === undefined;
+        v.hintPenalty = HINT_PENALTY;
+      }
       v.nextSeconds = this.secondsForRound(this.turn.round);
       v.canSkip = this.skips < 1;
     }

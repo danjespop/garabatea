@@ -107,6 +107,14 @@
     };
   }
   bindSeg('segMode', 'mode'); bindSeg('segAge', 'age'); bindSeg('segLevel', 'level');
+  function bindBool(id, key) {
+    $(id).onclick = function (e) {
+      var v = e.target.getAttribute && e.target.getAttribute('data-v');
+      if (v === null || v === undefined || !cfg) return; cfg[key] = v === '1'; markSeg(id, v); pushCfg();
+    };
+  }
+  bindBool('segBlanks', 'showBlanks'); bindBool('segHints', 'hints');
+  $('btnHint').onclick = function () { send({ t: 'hint' }); };
   Array.prototype.forEach.call(document.querySelectorAll('.stepper'), function (st) {
     var b = st.getElementsByTagName('button');
     function bump(d) {
@@ -132,6 +140,7 @@
     var c = v.config;
     if (v.isHost) {
       markSeg('segMode', c.mode); markSeg('segLevel', c.level);
+      markSeg('segBlanks', c.showBlanks ? '1' : '0'); markSeg('segHints', c.hints ? '1' : '0');
       var ag = '';
       for (i = 0; i < v.words.ages.length; i++) ag += '<button data-v="' + v.words.ages[i].id + '">' + esc(v.words.ages[i].name) + '</button>';
       if ($('segAge').getAttribute('data-sig') !== ag) { $('segAge').innerHTML = ag; $('segAge').setAttribute('data-sig', ag); }
@@ -157,7 +166,7 @@
   function nameOf(v, id) { for (var i = 0; i < v.players.length; i++) if (v.players[i].id === id) return v.players[i].name; return ''; }
 
   // ---------- lienzo ----------
-  var COLORS = ['#111111', '#555b66', '#a0a7b4', '#7b4a1e', '#c98a4b', '#f5c9a0',
+  var COLORS = ['#111111', '#555b66', '#a0a7b4', '#ffffff', '#7b4a1e', '#c98a4b', '#f5c9a0',
     '#b00020', '#ff3b30', '#ff7a1a', '#ffb300', '#ffe14d', '#c6e03a',
     '#2e9e3f', '#0b6b3a', '#19c9a6', '#00b8d9', '#3ea8ff', '#1457d6',
     '#1b2a8a', '#7a4dff', '#b66dff', '#ff5fb0', '#e0267a', '#ff9aa8'];
@@ -187,11 +196,36 @@
   };
 
   function fitCanvas() {
-    cv.style.width = '10px'; cv.style.height = '8px'; // medir el hueco libre sin que el lienzo anterior lo ocupe
+    var clip = $('clip');
+    clip.style.width = '10px'; clip.style.height = '8px'; cv.style.width = '10px'; cv.style.height = '8px'; // medir el hueco libre
     var host = $('canvasHost'), w = host.clientWidth - 24, h = host.clientHeight - 24;
     if (w < 50 || h < 50) return;
-    var cw = Math.min(w, h * 4 / 3);
-    cv.style.width = Math.floor(cw) + 'px'; cv.style.height = Math.floor(cw * 0.75) + 'px';
+    var cw = Math.floor(Math.min(w, h * 4 / 3)), ch = Math.floor(cw * 0.75);
+    clip.style.width = cw + 'px'; clip.style.height = ch + 'px'; cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    applyZoom();
+  }
+  // ---- zoom SOLO en el lienzo (la página no se puede ampliar)
+  var Z = { z: 1, x: 0, y: 0 }, ptrs = {}, pinch = null, panning = null;
+  function applyZoom() {
+    var cw = parseFloat(cv.style.width) || 1, ch = parseFloat(cv.style.height) || 1;
+    Z.z = Math.max(1, Math.min(5, Z.z));
+    Z.x = Math.min(0, Math.max(cw * (1 - Z.z), Z.x)); Z.y = Math.min(0, Math.max(ch * (1 - Z.z), Z.y));
+    if (Z.z === 1) { Z.x = 0; Z.y = 0; }
+    cv.style.transform = Z.z === 1 ? 'none' : 'translate(' + Z.x + 'px,' + Z.y + 'px) scale(' + Z.z + ')';
+  }
+  function zoomAt(f, cxp, cyp) { // cxp,cyp: punto en px relativos al clip
+    var nz = Math.max(1, Math.min(5, Z.z * f)), k = nz / Z.z;
+    Z.x = cxp - (cxp - Z.x) * k; Z.y = cyp - (cyp - Z.y) * k; Z.z = nz; applyZoom();
+  }
+  function clipPt(e) { var r = $('clip').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  function zoomCenter(f) { var cw = parseFloat(cv.style.width) || 1, ch = parseFloat(cv.style.height) || 1; zoomAt(f, cw / 2, ch / 2); }
+  $('zIn').onclick = function () { zoomCenter(1.5); };
+  $('zOut').onclick = function () { zoomCenter(1 / 1.5); };
+  $('zReset').onclick = function () { Z.z = 1; Z.x = 0; Z.y = 0; applyZoom(); };
+  $('clip').addEventListener('wheel', function (e) { e.preventDefault(); var p = clipPt(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, p[0], p[1]); }, { passive: false });
+  function pinchState() {
+    var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]], r = $('clip').getBoundingClientRect();
+    return { d: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), mx: (a.x + b.x) / 2 - r.left, my: (a.y + b.y) / 2 - r.top };
   }
   window.addEventListener('resize', fitCanvas);
   window.addEventListener('orientationchange', function () { setTimeout(fitCanvas, 200); });
@@ -218,11 +252,23 @@
   cv.addEventListener('pointerdown', function (e) {
     if (!view || view.phase !== 'draw' || view.role !== 'drawer') return;
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
-    var c = erasing ? '#ffffff' : color, w = erasing ? 0.045 : size, p = pos(e);
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (e.button === 1 || e.shiftKey) { panning = { x: e.clientX, y: e.clientY }; return; }
+    if (Object.keys(ptrs).length >= 2) { // gesto de pellizco: cancelar el trazo que se hubiera empezado
+      if (cur) { strokes.pop(); cur = null; queue = []; repaint(); send({ t: 'draw', op: 'undo' }); }
+      pinch = pinchState(); return;
+    }
+    var c = erasing ? '#ffffff' : color, w = (erasing ? 0.045 : size) / Math.sqrt(Z.z), p = pos(e);
     cur = { c: c, w: w, pts: [p] }; strokes.push(cur); dotAt(c, w, p);
     send({ t: 'draw', op: 'begin', c: c, w: w, x: p[0], y: p[1] });
   });
   cv.addEventListener('pointermove', function (e) {
+    if (ptrs[e.pointerId]) { ptrs[e.pointerId].x = e.clientX; ptrs[e.pointerId].y = e.clientY; }
+    if (panning) { Z.x += e.clientX - panning.x; Z.y += e.clientY - panning.y; panning = { x: e.clientX, y: e.clientY }; applyZoom(); return; }
+    if (pinch && Object.keys(ptrs).length >= 2) {
+      var n = pinchState(); e.preventDefault();
+      zoomAt(n.d / pinch.d, n.mx, n.my); Z.x += n.mx - pinch.mx; Z.y += n.my - pinch.my; applyZoom(); pinch = n; return;
+    }
     if (!cur) return; e.preventDefault();
     var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     if (!evs.length) evs = [e];
@@ -233,7 +279,10 @@
     }
     if (!flushT) flushT = setTimeout(flush, 40);
   });
-  function endStroke(e) { if (!cur) return; flush(); send({ t: 'draw', op: 'end' }); cur = null; }
+  function endStroke(e) {
+    delete ptrs[e.pointerId]; if (Object.keys(ptrs).length < 2) pinch = null; if (!Object.keys(ptrs).length) panning = null;
+    if (!cur) return; flush(); send({ t: 'draw', op: 'end' }); cur = null;
+  }
   cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
   $('btnUndo').onclick = function () { strokes.pop(); repaint(); send({ t: 'draw', op: 'undo' }); };
   $('btnClear').onclick = function () { strokes = []; repaint(); send({ t: 'draw', op: 'clear' }); };
@@ -283,6 +332,7 @@
     if (v.phase === 'draw') {
       var low = v.secondsLeft <= 10;
       if (v.role === 'drawer') {
+        if ($('drawWord').textContent !== (v.word || '')) { Z.z = 1; Z.x = 0; Z.y = 0; applyZoom(); }
         $('drawWord').textContent = v.word || '';
         dRing.set(v.secondsLeft / v.turnSeconds, String(v.secondsLeft), low);
         $('btnSkip').style.display = v.canSkip ? 'inline-block' : 'none';
@@ -294,7 +344,11 @@
         var me = null; for (i = 0; i < t.guessers.length; i++) if (t.guessers[i].id === v.you) me = t.guessers[i];
         gRing.set(v.secondsLeft / v.turnSeconds, String(v.secondsLeft), low);
         $('gWho').textContent = '✏️ ' + t.drawerName + ' está dibujando · mira la TV';
-        $('gHint').innerHTML = U.tiles(v.hint || '');
+        $('gHint').innerHTML = v.hint ? U.tiles(v.hint) : '';
+        var cat = v.hintCat || v.publicCat;
+        $('gCat').textContent = cat ? '💡 Categoría: ' + cat + (v.autoHint ? ' (pista para todos)' : '') : '';
+        $('btnHint').style.display = v.canHint ? 'inline-block' : 'none';
+        $('btnHint').textContent = '💡 Pista (−' + (v.hintPenalty || 5) + ' pts si aciertas)';
         var done = me && me.done;
         $('gForm').style.display = done ? 'none' : 'block';
         if (done) $('gFeed').innerHTML = '<div class="good">✅ ¡Acertaste! +' + me.pts + '<br><small>Espera a los demás…</small></div>';

@@ -63,11 +63,19 @@ button:disabled { opacity: .4; animation: none; }
 .wordChip small { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: .7; } .wordChip b { font-size: 34px; }
 .canvasHost { flex: 1; min-height: 0; min-width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .frameS { padding: 8px; border-radius: 22px; background: linear-gradient(135deg, #ff5d73, #ffc933, #3ddc84, #3ea8ff, #b66dff); box-shadow: 0 10px 30px rgba(0,0,0,.45); line-height: 0; }
-#pad { background: #fff; border-radius: 14px; touch-action: none; }
+html, body { touch-action: pan-x pan-y; -webkit-text-size-adjust: 100%; }
+.frameS { position: relative; }
+.clip { overflow: hidden; border-radius: 14px; position: relative; line-height: 0; touch-action: none; background: #fff; }
+#pad { display: block; background: #fff; border-radius: 0; touch-action: none; transform-origin: 0 0; }
+.zbtns { position: absolute; right: 14px; bottom: 14px; display: flex; }
+.zbtns button { width: 34px; height: 34px; margin-left: 6px; border-radius: 50%; border: 0; background: rgba(20,20,40,.65); color: #fff; font-size: 18px; line-height: 34px; padding: 0; }
+.catChip { min-height: 30px; margin: -8px 0 10px; font-size: 22px; font-weight: 800; color: #ffe27a; }
+.hintBtn { margin: 0 0 12px; padding: 10px 18px; border-radius: 22px; border: 2px solid #ffe27a; background: rgba(255,226,122,.15); color: #ffe27a; font-size: 16px; font-weight: 800; }
 .tools { padding-top: 8px; }
 .colors { display: flex; flex-wrap: wrap; margin-bottom: 8px; }
 .colors button { width: 40px; height: 40px; border-radius: 50%; padding: 0; margin: 0 6px 6px 0; border: 3px solid rgba(255,255,255,.55); box-shadow: 0 3px 0 rgba(0,0,0,.28); }
 .colors button.sel { border-color: #fff; transform: scale(1.22); box-shadow: 0 0 0 4px rgba(255,255,255,.35); }
+.colors button[data-c='#ffffff'] { border-color: #8a90a2; }
 .colors button.era { background: #fff; font-size: 22px; line-height: 30px; }
 .sizes { display: flex; margin-bottom: 8px; }
 .sizes button { width: 58px; height: 46px; margin: 0 8px 4px 0; padding: 0; background: rgba(255,255,255,.14); border: 3px solid transparent; display: flex; align-items: center; justify-content: center; }

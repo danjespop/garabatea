@@ -75,4 +75,38 @@ var m = mk(); m.join('a', 'A'); m.join('b', 'B'); cfg(m, { level: 'dificil' });
 assert.strictEqual(m.start('a').ok, false, 'sin palabras suficientes');
 cfg(m, { level: 'mixta', step: 30, seconds: 40, rounds: 3 }); m.start('a'); m.begin('a');
 assert.strictEqual(m.secondsForRound(2), 15, 'mínimo 15 s');
+// acentos opcionales y ñ
+assert(Game.matches('avion', 'avión')); assert(Game.matches('platano', 'plátano')); assert(Game.matches('CORAZON', 'corazón'));
+assert(Game.matches('nino', 'niño')); assert(Game.matches('hacer  cola', 'hacer cola')); assert(!Game.matches('cola', 'hacer cola'));
+// pistas con categoría y penalización
+var DC = { ages: { jovenes: { name: 'J', levels: { facil: ['perro|animal', 'gato|animal', 'casa|lugar', 'pizza|comida', 'tren|transporte'], media: [], dificil: [] } } } };
+function mkc() { return new Game(DC, { now: now, rand: function () { return 0; } }); }
+var hh = mkc(); hh.join('a', 'A'); hh.join('b', 'B'); hh.setConfig('a', { mode: 'ffa', level: 'facil', rounds: 1, seconds: 60 }); hh.start('a'); hh.begin('a');
+assert.strictEqual(hh.word, 'perro'); assert.strictEqual(hh.view('a').canHint, undefined, 'el dibujante no pide pista');
+assert.strictEqual(hh.view('b').canHint, true); assert.strictEqual(hh.view('b').hintCat, null);
+hh.hint('b'); assert.strictEqual(hh.view('b').hintCat, 'animal'); assert.strictEqual(hh.view('b').canHint, false);
+assert.strictEqual(hh.view('a').turn.guessers[0].hinted, true);
+hh.guess('b', 'perro'); assert.strictEqual(hh.correct.b, 15, 'acierto instantáneo: 20 - 5');
+var h2 = mkc(); h2.join('a', 'A'); h2.join('b', 'B'); h2.setConfig('a', { mode: 'ffa', level: 'facil', hints: false }); h2.start('a'); h2.begin('a'); h2.hint('b');
+assert.strictEqual(h2.view('b').canHint, false, 'pistas desactivadas'); assert.strictEqual(h2.view('b').hintCat, null);
+// pista automática a 5 s si nadie la ha usado
+var ah = mkc(); ah.join('a', 'A'); ah.join('b', 'B'); ah.join('c', 'C'); ah.setConfig('a', { mode: 'ffa', level: 'facil', rounds: 1, seconds: 60 }); ah.start('a'); ah.begin('a');
+t += 30000; ah.tick(); assert.strictEqual(ah.autoHint, false); assert.strictEqual(ah.view(null).publicCat, null);
+t += 26000; ah.tick(); // quedan 4 s
+assert.strictEqual(ah.autoHint, true); assert.strictEqual(ah.view(null).publicCat, 'animal'); assert.strictEqual(ah.view('b').hintCat, 'animal'); assert.strictEqual(ah.view('c').hintCat, 'animal');
+ah.guess('b', 'perro'); assert(ah.correct.b <= 15 && ah.correct.b >= 5, 'penalizado: ' + ah.correct.b);
+// si alguien la usó antes, no hay pista automática para el resto
+var bh = mkc(); bh.join('a', 'A'); bh.join('b', 'B'); bh.join('c', 'C'); bh.setConfig('a', { mode: 'ffa', level: 'facil', rounds: 1, seconds: 60 }); bh.start('a'); bh.begin('a');
+bh.hint('b'); t += 57000; bh.tick(); assert.strictEqual(bh.autoHint, false); assert.strictEqual(bh.view('c').hintCat, null); assert.strictEqual(bh.view(null).publicCat, null);
+// con pistas desactivadas tampoco
+var ch = mkc(); ch.join('a', 'A'); ch.join('b', 'B'); ch.setConfig('a', { mode: 'ffa', level: 'facil', hints: false, rounds: 1, seconds: 60 }); ch.start('a'); ch.begin('a'); t += 57000; ch.tick(); assert.strictEqual(ch.autoHint, false);
+// huecos opcionales
+var h3 = mkc(); h3.join('a', 'A'); h3.join('b', 'B'); h3.setConfig('a', { mode: 'ffa', level: 'facil', showBlanks: false }); h3.start('a'); h3.begin('a');
+assert.strictEqual(h3.view('b').hint, null); assert.strictEqual(h3.config.showBlanks, false);
+var h4 = mkc(); h4.join('a', 'A'); h4.join('b', 'B'); h4.setConfig('a', { mode: 'ffa', level: 'facil' }); h4.start('a'); h4.begin('a');
+assert.strictEqual(h4.view('b').hint, '_____'); assert.strictEqual(h4.view('b').word, null);
+// el diccionario real: todas las palabras con categoría
+var real = require('../shared/words.json'), miss = [];
+Object.keys(real.ages).forEach(function (a) { Object.keys(real.ages[a].levels).forEach(function (l) { real.ages[a].levels[l].forEach(function (w) { if (!/\|.+/.test(w)) miss.push(w); }); }); });
+assert.deepStrictEqual(miss, [], 'palabras sin categoría: ' + miss.join(','));
 console.log('game OK');

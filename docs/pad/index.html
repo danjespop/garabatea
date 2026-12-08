@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1b1b6b">
-<link rel="stylesheet" href="pad.css?v=2">
+<link rel="stylesheet" href="pad.css?v=3">
 </head>
 <body>
 <div id="app">
@@ -64,6 +64,14 @@
         <p class="note" id="wordNote"></p>
       </div>
 
+      <div class="card">
+        <h3>🔤 Huecos de la palabra</h3>
+        <div class="seg" id="segBlanks"><button data-v="1">Mostrar</button><button data-v="0">Ocultar</button></div>
+        <h3>💡 Pistas (categoría)</h3>
+        <div class="seg" id="segHints"><button data-v="1">Permitir</button><button data-v="0">Desactivar</button></div>
+        <p class="note">Quien use la pista cobra 5 puntos menos si acierta. Si a 5 s del final nadie la ha usado, se muestra a todos con la misma penalización.</p>
+      </div>
+
       <button id="btnStart" class="big primary go">🚀 ¡Empezar partida!</button>
       <p id="startErr" class="err"></p>
     </div>
@@ -94,7 +102,7 @@
           <div class="wordChip"><small>Dibuja</small><b id="drawWord"></b></div>
           <div id="dRing" class="ringS"></div>
         </div>
-        <div id="canvasHost" class="canvasHost"><div class="frameS"><canvas id="pad" width="1000" height="750"></canvas></div></div>
+        <div id="canvasHost" class="canvasHost"><div class="frameS"><div id="clip" class="clip"><canvas id="pad" width="1000" height="750"></canvas></div><div class="zbtns"><button id="zIn">＋</button><button id="zOut">－</button><button id="zReset">⤢</button></div></div></div>
       </div>
       <div class="tools">
         <div id="colors" class="colors"></div>
@@ -114,6 +122,8 @@
     <div id="gRing" class="ringL"></div>
     <div id="gWho" class="msgBody"></div>
     <div id="gHint" class="tiles"></div>
+    <div id="gCat" class="catChip"></div>
+    <button id="btnHint" class="hintBtn" type="button">💡 Pista (−5 pts si aciertas)</button>
     <form id="gForm" class="gform" autocomplete="off">
       <input id="gIn" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Escribe tu respuesta">
       <button class="big primary" type="submit">Enviar ✈️</button>
@@ -130,9 +140,9 @@
   </section>
 </div>
 <script src="shared/peerjs.min.js"></script>
-<script src="shared/config.js?v=2"></script>
-<script src="shared/net.js?v=2"></script>
-<script src="shared/ui.js?v=2"></script>
-<script src="pad.js?v=2"></script>
+<script src="shared/config.js?v=3"></script>
+<script src="shared/net.js?v=3"></script>
+<script src="shared/ui.js?v=3"></script>
+<script src="pad.js?v=3"></script>
 </body>
 </html>
