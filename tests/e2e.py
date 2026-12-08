@@ -1,7 +1,7 @@
 import sys, time, threading, http.server, socketserver, functools
 from playwright.sync_api import sync_playwright
 
-import os; os.chdir('/home/claude/pictionary-webos')
+import os; os.chdir('/home/claude/garabatea')
 class Q(http.server.SimpleHTTPRequestHandler):
     def __init__(self,*a,**k): super().__init__(*a,directory='docs',**k)
     def log_message(self,*a): pass
@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     a.screenshot(path='/tmp/pad_lobby.png'); tv.screenshot(path='/tmp/tv_lobby.png')
     a.click('#btnStart', force=True); time.sleep(.5)
     assert a.is_visible('#s-ready'), 'drawer ready screen'
-    a.click('#btnReady', force=True); time.sleep(.5)
+    a.click('#choices button >> nth=0', force=True); time.sleep(.5)
     word = a.inner_text('#drawWord'); print('palabra', word)
     draw(a); time.sleep(.6)
     # pixeles no blancos en TV

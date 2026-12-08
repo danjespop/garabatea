@@ -106,7 +106,7 @@
       if (!v || !cfg) return; cfg[key] = v; markSeg(id, v); pushCfg();
     };
   }
-  bindSeg('segMode', 'mode'); bindSeg('segAge', 'age'); bindSeg('segLevel', 'level');
+  bindSeg('segMode', 'mode'); bindSeg('segAge', 'age'); bindSeg('segLevel', 'level'); bindSeg('segEnd', 'endOn');
   function bindBool(id, key) {
     $(id).onclick = function (e) {
       var v = e.target.getAttribute && e.target.getAttribute('data-v');
@@ -140,7 +140,7 @@
     var c = v.config;
     if (v.isHost) {
       markSeg('segMode', c.mode); markSeg('segLevel', c.level);
-      markSeg('segBlanks', c.showBlanks ? '1' : '0'); markSeg('segHints', c.hints ? '1' : '0');
+      markSeg('segEnd', c.endOn); markSeg('segBlanks', c.showBlanks ? '1' : '0'); markSeg('segHints', c.hints ? '1' : '0');
       var ag = '';
       for (i = 0; i < v.words.ages.length; i++) ag += '<button data-v="' + v.words.ages[i].id + '">' + esc(v.words.ages[i].name) + '</button>';
       if ($('segAge').getAttribute('data-sig') !== ag) { $('segAge').innerHTML = ag; $('segAge').setAttribute('data-sig', ag); }
@@ -288,7 +288,11 @@
   $('btnClear').onclick = function () { strokes = []; repaint(); send({ t: 'draw', op: 'clear' }); };
   $('btnSkip').onclick = function () { send({ t: 'skip' }); };
   $('btnMark').onclick = function () { send({ t: 'mark' }); };
-  $('btnReady').onclick = function () { send({ t: 'ready' }); };
+  $('btnReroll').onclick = function () { send({ t: 'skip' }); };
+  $('choices').onclick = function (e) {
+    var b = e.target.closest ? e.target.closest('button') : e.target; if (!b || b.getAttribute('data-i') === null) return;
+    send({ t: 'ready', i: parseInt(b.getAttribute('data-i'), 10) });
+  };
   // evitar gestos de zoom/scroll de iOS sobre el lienzo
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
   document.addEventListener('touchmove', function (e) { if (e.target === cv) e.preventDefault(); }, { passive: false });
@@ -325,6 +329,10 @@
     if (v.phase === 'ready') {
       if (v.role === 'drawer') {
         $('readyWho').textContent = v.mode === 'teams' ? 'Tu compañero (' + t.guessers[0].name + ') debe adivinar. Que nadie vea la pantalla.' : 'Todos los demás deben adivinar. Que nadie vea la pantalla.';
+        var ch = '', j;
+        for (j = 0; j < (v.choices || []).length; j++) ch += '<button data-i="' + j + '">' + esc(v.choices[j].w) + (v.choices[j].bonus ? '<small>⭐ acción: ×1,5 puntos</small>' : '') + '</button>';
+        $('choices').innerHTML = ch;
+        $('btnReroll').style.display = v.canSkip ? 'inline-block' : 'none';
         return show('s-ready');
       }
       return msg('Turno de ' + t.drawerName, v.role === 'guesser' ? '¡Prepárate para adivinar! Mira la TV.' : 'Mira la TV.', '', v.role === 'guesser' ? '🤔' : '👀');
@@ -334,6 +342,7 @@
       if (v.role === 'drawer') {
         if ($('drawWord').textContent !== (v.word || '')) { Z.z = 1; Z.x = 0; Z.y = 0; applyZoom(); }
         $('drawWord').textContent = v.word || '';
+        $('drawWord').title = v.bonus ? '⭐ acción' : '';
         dRing.set(v.secondsLeft / v.turnSeconds, String(v.secondsLeft), low);
         $('btnSkip').style.display = v.canSkip ? 'inline-block' : 'none';
         $('btnMark').style.display = v.canMark ? 'inline-block' : 'none';

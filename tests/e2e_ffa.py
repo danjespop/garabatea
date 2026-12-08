@@ -1,7 +1,7 @@
 import sys, time, threading, http.server, socketserver, functools
 from playwright.sync_api import sync_playwright
 
-import os; os.chdir('/home/claude/pictionary-webos')
+import os; os.chdir('/home/claude/garabatea')
 class Q(http.server.SimpleHTTPRequestHandler):
     def __init__(self,*a,**k): super().__init__(*a,directory='docs',**k)
     def log_message(self,*a): pass
@@ -37,12 +37,11 @@ with sync_playwright() as pw:
     a.click('#btnStart', force=True); time.sleep(.5)
     for turn in range(3):
         drawer = [n for n,p in pads.items() if p.is_visible('#s-ready')][0]
-        pads[drawer].click('#btnReady', force=True); time.sleep(.4)
+        pads[drawer].click('#choices button >> nth=0', force=True); time.sleep(.4)
         word = pads[drawer].inner_text('#drawWord'); print('turno', turn+1, drawer, word)
         guessers = [n for n in pads if n != drawer]
         pads[guessers[0]].fill('#gIn', word); pads[guessers[0]].press('#gIn','Enter'); time.sleep(.4)
-        assert 'Acertado' not in tv.inner_text('#overlay'), 'no debe terminar hasta que acierten todos'
-        pads[guessers[1]].fill('#gIn', word); pads[guessers[1]].press('#gIn','Enter'); time.sleep(.4)
+        assert 'Acertado' in tv.inner_text('#overlay'), 'por defecto termina al primer acierto'
         print('  TV:', tv.inner_text('#overlay').replace('\n',' | '))
         if turn == 0: tv.screenshot(path='/tmp/tv_ffa.png')
         time.sleep(6.3)

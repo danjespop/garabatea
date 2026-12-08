@@ -97,7 +97,7 @@
         if (!r2.ok && r2.reason) sendTo(pid, { t: 'toast', text: r2.reason });
         break;
       case 'config': game.setConfig(pid, m); break;
-      case 'ready': game.begin(pid); break;
+      case 'ready': game.begin(pid, m.i); break;
       case 'skip': game.skip(pid); break;
       case 'hint': game.hint(pid); break;
       case 'mark': game.markCorrect(pid); break;
@@ -277,7 +277,7 @@
     } else if (v.phase === 'reveal') {
       var done = 0, pts = '';
       for (i = 0; i < t.guessers.length; i++) if (t.guessers[i].done) { done++; pts += '<span class="pts">+' + t.guessers[i].pts + ' ' + esc(t.guessers[i].name) + '</span>'; }
-      var all = done === t.guessers.length;
+      var all = done === t.guessers.length || v.endReason === 'first';
       ov.className = 'overlay on';
       ov.innerHTML = '<div class="emoji">' + (all ? '🎉' : (done ? '👏' : '⏰')) + '</div><div class="mid">' +
         (all ? '¡Acertado!' : (done ? 'Acertaron ' + done + ' de ' + t.guessers.length : '¡Se acabó el tiempo!')) + '</div><div class="mid">La palabra era</div>' +

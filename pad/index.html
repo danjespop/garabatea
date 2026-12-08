@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1b1b6b">
-<link rel="stylesheet" href="pad.css?v=3">
+<link rel="stylesheet" href="pad.css?v=4">
 </head>
 <body>
 <div id="app">
@@ -65,6 +65,8 @@
       </div>
 
       <div class="card">
+        <h3>⚡ Fin de la ronda (individual)</h3>
+        <div class="seg" id="segEnd"><button data-v="first">Al primer acierto</button><button data-v="all">Esperar a todos</button></div>
         <h3>🔤 Huecos de la palabra</h3>
         <div class="seg" id="segBlanks"><button data-v="1">Mostrar</button><button data-v="0">Ocultar</button></div>
         <h3>💡 Pistas (categoría)</h3>
@@ -91,7 +93,9 @@
     <div class="emoji">🖍️</div>
     <div class="msgTitle">¡Te toca dibujar!</div>
     <div id="readyWho" class="msgBody"></div>
-    <button id="btnReady" class="big primary go">👀 Ver palabra y empezar</button>
+    <div class="msgBody">Elige qué quieres dibujar:</div>
+    <div id="choices" class="choices"></div>
+    <button id="btnReroll" class="hintBtn" type="button">🔄 Otras palabras</button>
   </section>
 
   <!-- Dibujante: lienzo -->
@@ -140,9 +144,9 @@
   </section>
 </div>
 <script src="shared/peerjs.min.js"></script>
-<script src="shared/config.js?v=3"></script>
-<script src="shared/net.js?v=3"></script>
-<script src="shared/ui.js?v=3"></script>
-<script src="pad.js?v=3"></script>
+<script src="shared/config.js?v=4"></script>
+<script src="shared/net.js?v=4"></script>
+<script src="shared/ui.js?v=4"></script>
+<script src="pad.js?v=4"></script>
 </body>
 </html>

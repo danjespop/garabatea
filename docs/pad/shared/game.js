@@ -4,7 +4,9 @@
   var REVEAL_MS = 6000;
   var MIN_SECONDS = 15;
   var AUTO_HINT_AT = 5; // si a falta esta cifra de segundos nadie ha pedido pista, se muestra a todos
-  var HINT_PENALTY = 5; // puntos que resta usar la pista (mínimo 5 al acertar)
+  var HINT_PENALTY = 5;
+  var ACTION_MULT = 1.5; // las palabras de categoría «acción» puntúan más
+  var CHOICES = 3; // puntos que resta usar la pista (mínimo 5 al acertar)
 
   function norm(s) {
     s = String(s || '').toLowerCase();
@@ -34,7 +36,7 @@
   function Game(words, opts) {
     opts = opts || {};
     this.words = words; // { ages: { id: { name, levels: { facil: [], media: [], dificil: [] } } } }
-    this.config = { mode: 'teams', maxPlayers: 8, rounds: 3, seconds: 60, step: 10, age: null, level: 'media', showBlanks: true, hints: true };
+    this.config = { mode: 'teams', maxPlayers: 8, rounds: 3, seconds: 60, step: 10, age: null, level: 'media', showBlanks: true, hints: true, endOn: 'first' };
     var ids = Object.keys(words.ages);
     this.config.age = words.ages.jovenes ? 'jovenes' : ids[0];
     this.now = opts.now || function () { return Date.now(); };
@@ -126,6 +128,7 @@
     if (c.mode === 'teams' || c.mode === 'ffa') k.mode = c.mode;
     if (typeof c.showBlanks === 'boolean') k.showBlanks = c.showBlanks;
     if (typeof c.hints === 'boolean') k.hints = c.hints;
+    if (c.endOn === 'first' || c.endOn === 'all') k.endOn = c.endOn;
     k.maxPlayers = Math.max(num(c.maxPlayers, 2, 12, k.maxPlayers), this.players.length);
     k.rounds = num(c.rounds, 1, 10, k.rounds);
     k.seconds = num(c.seconds, 20, 180, k.seconds);
@@ -194,14 +197,22 @@
     return { ok: true };
   };
 
-  Game.prototype.pickWord = function () {
+  function parseWord(raw) {
+    var i = raw.indexOf('|');
+    return i < 0 ? { raw: raw, w: raw, c: '' } : { raw: raw, w: raw.slice(0, i), c: raw.slice(i + 1) };
+  }
+  // n palabras distintas aún sin usar (no las marca como usadas)
+  Game.prototype.pickEntries = function (n) {
     var pool = this.pool();
     var free = pool.filter(function (w) { return !this.used[w]; }, this);
-    if (!free.length) { this.used = {}; free = pool.slice(); }
-    var raw = free[Math.floor(this.rand() * free.length)];
-    this.used[raw] = true;
-    var i = raw.indexOf('|');
-    return i < 0 ? { w: raw, c: '' } : { w: raw.slice(0, i), c: raw.slice(i + 1) };
+    if (free.length < n) { this.used = {}; free = pool.slice(); }
+    var out = [];
+    while (out.length < n && free.length) out.push(parseWord(free.splice(Math.floor(this.rand() * free.length), 1)[0]));
+    return out;
+  };
+  Game.prototype.setWordEntry = function (e) {
+    this.used[e.raw] = true;
+    this.word = e.w; this.cat = e.c; this.hinted = {}; this.autoHint = false;
   };
 
   Game.prototype.nextTurn = function () {
@@ -214,8 +225,8 @@
       return;
     }
     this.turn = this.turns[this.turnIdx];
-    var e = this.pickWord();
-    this.word = e.w; this.cat = e.c; this.hinted = {}; this.autoHint = false;
+    this.word = null; this.cat = ''; this.hinted = {}; this.autoHint = false;
+    this.choices = this.pickEntries(CHOICES);
     this.correct = {};
     this.skips = 0;
     this.phase = 'ready';
@@ -223,8 +234,11 @@
     this.onChange();
   };
 
-  Game.prototype.begin = function (pid) {
+  // El dibujante elige una de las palabras ofrecidas (i = 0..2) y empieza a dibujar
+  Game.prototype.begin = function (pid, i) {
     if (this.phase !== 'ready' || !this.turn || pid !== this.turn.drawerId) return;
+    i = (i | 0); if (i < 0 || i >= this.choices.length) i = 0;
+    this.setWordEntry(this.choices[i]);
     this.phase = 'draw';
     this.turnSeconds = this.secondsForRound(this.turn.round);
     this.deadline = this.now() + this.turnSeconds * 1000;
@@ -237,8 +251,8 @@
     if ((this.phase !== 'draw' && this.phase !== 'ready') || !this.turn || pid !== this.turn.drawerId) return;
     if (this.skips >= 1) return;
     this.skips++;
-    var e = this.pickWord();
-    this.word = e.w; this.cat = e.c; this.hinted = {}; this.autoHint = false;
+    if (this.phase === 'ready') this.choices = this.pickEntries(CHOICES); // «otras palabras»
+    else this.setWordEntry(this.pickEntries(1)[0]);
     this.onEvent('clear');
     this.onChange();
   };
@@ -252,11 +266,15 @@
     var left = Math.max(0, this.deadline - this.now()) / 1000;
     var pts = 10 + Math.floor(10 * left / this.turnSeconds);
     if (this.hinted[guesserId]) pts = Math.max(5, pts - HINT_PENALTY);
+    if (this.cat === 'acción') pts = Math.round(pts * ACTION_MULT);
     this.correct[guesserId] = pts;
     this.scores[this.entityOf(guesserId)] += pts;
-    if (this.mode === 'ffa') this.scores['p' + this.turn.drawerId] += 5; // el dibujante cobra por cada acierto
+    // en individual el dibujante cobra la mitad (mín. 5) por cada acierto: se premia pintar bien aunque se adivine mal
+    if (this.mode === 'ffa') this.scores['p' + this.turn.drawerId] += Math.max(5, Math.round(pts / 2));
     var all = this.turn.guesserIds.every(function (g) { return this.correct[g] !== undefined; }, this);
-    if (all) this.finishTurn('all'); else this.onChange();
+    if (all) this.finishTurn('all');
+    else if (this.mode === 'ffa' && this.config.endOn === 'first') this.finishTurn('first');
+    else this.onChange();
   };
 
   // El adivinador pide la categoría de la palabra; si luego acierta, cobra HINT_PENALTY puntos menos
@@ -365,9 +383,11 @@
       var show = this.phase === 'reveal' || (pid === d && this.phase !== 'ready');
       if (this.phase === 'ready' && pid === d) show = false;
       v.word = show ? this.word : null;
-      if (this.phase === 'draw' || this.phase === 'ready') {
+      if (this.phase === 'draw') {
         v.hint = this.config.showBlanks ? this.word.replace(/[^ \-]/g, '_') : null;
+        if (pid === d) v.bonus = this.cat === 'acción';
       }
+      if (this.phase === 'ready' && pid === d) v.choices = this.choices.map(function (c) { return { w: c.w, bonus: c.c === 'acción' }; });
       v.endReason = this.endReason;
       v.canMark = this.mode === 'teams';
       v.autoHint = this.autoHint;

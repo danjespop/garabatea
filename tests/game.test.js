@@ -52,7 +52,7 @@ g.playAgain('a'); assert.strictEqual(g.phase, 'lobby'); assert.strictEqual(g.pla
 // individual: todos deben acertar
 var f = mk();
 f.join('a', 'Ana'); f.join('b', 'Beto'); f.join('c', 'Cris');
-cfg(f, { mode: 'ffa', rounds: 1, seconds: 30, level: 'facil' });
+cfg(f, { mode: 'ffa', rounds: 1, seconds: 30, level: 'facil', endOn: 'all' });
 assert.strictEqual(f.start('a').ok, true);
 assert.strictEqual(f.turns.length, 3);
 f.begin('a');
@@ -61,7 +61,7 @@ assert.strictEqual(f.phase, 'draw', 'sigue hasta que acierten todos');
 assert.strictEqual(f.guess('b', 'perro'), 'ignored');
 assert.strictEqual(f.guess('c', 'perro'), 'ok');
 assert.strictEqual(f.phase, 'reveal'); assert.strictEqual(f.endReason, 'all');
-assert(f.scores.pa === 10, 'dibujante cobra 5 por acierto');
+assert(f.scores.pa === Math.round(f.correct.b / 2) + Math.round(f.correct.c / 2), 'dibujante cobra la mitad de cada acierto');
 // reconexión y partida en curso
 f.setConnected('b', false); assert.strictEqual(f.join('b', 'Beto').ok, true);
 assert.strictEqual(f.join('z', 'Zoe').ok, false);
@@ -70,7 +70,7 @@ t += 7000; f.tick(); f.begin('b'); var w = f.word; f.skip('b'); assert.notStrict
 // máximo de jugadores y dificultad
 var h = mk(); h.join('a', 'A'); cfg(h, { maxPlayers: 2, level: 'media' });
 assert.strictEqual(h.join('b', 'B').ok, true); assert.strictEqual(h.join('c', 'C').ok, false, 'sala llena');
-cfg(h, { mode: 'ffa', rounds: 1, level: 'media' }); h.start('a'); assert(['avión', 'barco', 'tren', 'moto', 'coche'].indexOf(h.word) >= 0);
+cfg(h, { mode: 'ffa', rounds: 1, level: 'media' }); h.start('a'); h.begin('a'); assert(['avión', 'barco', 'tren', 'moto', 'coche'].indexOf(h.word) >= 0);
 var m = mk(); m.join('a', 'A'); m.join('b', 'B'); cfg(m, { level: 'dificil' });
 assert.strictEqual(m.start('a').ok, false, 'sin palabras suficientes');
 cfg(m, { level: 'mixta', step: 30, seconds: 40, rounds: 3 }); m.start('a'); m.begin('a');
@@ -90,13 +90,13 @@ hh.guess('b', 'perro'); assert.strictEqual(hh.correct.b, 15, 'acierto instantán
 var h2 = mkc(); h2.join('a', 'A'); h2.join('b', 'B'); h2.setConfig('a', { mode: 'ffa', level: 'facil', hints: false }); h2.start('a'); h2.begin('a'); h2.hint('b');
 assert.strictEqual(h2.view('b').canHint, false, 'pistas desactivadas'); assert.strictEqual(h2.view('b').hintCat, null);
 // pista automática a 5 s si nadie la ha usado
-var ah = mkc(); ah.join('a', 'A'); ah.join('b', 'B'); ah.join('c', 'C'); ah.setConfig('a', { mode: 'ffa', level: 'facil', rounds: 1, seconds: 60 }); ah.start('a'); ah.begin('a');
+var ah = mkc(); ah.join('a', 'A'); ah.join('b', 'B'); ah.join('c', 'C'); ah.setConfig('a', { mode: 'ffa', endOn: 'all', level: 'facil', rounds: 1, seconds: 60 }); ah.start('a'); ah.begin('a');
 t += 30000; ah.tick(); assert.strictEqual(ah.autoHint, false); assert.strictEqual(ah.view(null).publicCat, null);
 t += 26000; ah.tick(); // quedan 4 s
 assert.strictEqual(ah.autoHint, true); assert.strictEqual(ah.view(null).publicCat, 'animal'); assert.strictEqual(ah.view('b').hintCat, 'animal'); assert.strictEqual(ah.view('c').hintCat, 'animal');
 ah.guess('b', 'perro'); assert(ah.correct.b <= 15 && ah.correct.b >= 5, 'penalizado: ' + ah.correct.b);
 // si alguien la usó antes, no hay pista automática para el resto
-var bh = mkc(); bh.join('a', 'A'); bh.join('b', 'B'); bh.join('c', 'C'); bh.setConfig('a', { mode: 'ffa', level: 'facil', rounds: 1, seconds: 60 }); bh.start('a'); bh.begin('a');
+var bh = mkc(); bh.join('a', 'A'); bh.join('b', 'B'); bh.join('c', 'C'); bh.setConfig('a', { mode: 'ffa', endOn: 'all', level: 'facil', rounds: 1, seconds: 60 }); bh.start('a'); bh.begin('a');
 bh.hint('b'); t += 57000; bh.tick(); assert.strictEqual(bh.autoHint, false); assert.strictEqual(bh.view('c').hintCat, null); assert.strictEqual(bh.view(null).publicCat, null);
 // con pistas desactivadas tampoco
 var ch = mkc(); ch.join('a', 'A'); ch.join('b', 'B'); ch.setConfig('a', { mode: 'ffa', level: 'facil', hints: false, rounds: 1, seconds: 60 }); ch.start('a'); ch.begin('a'); t += 57000; ch.tick(); assert.strictEqual(ch.autoHint, false);
@@ -109,4 +109,19 @@ assert.strictEqual(h4.view('b').hint, '_____'); assert.strictEqual(h4.view('b').
 var real = require('../shared/words.json'), miss = [];
 Object.keys(real.ages).forEach(function (a) { Object.keys(real.ages[a].levels).forEach(function (l) { real.ages[a].levels[l].forEach(function (w) { if (!/\|.+/.test(w)) miss.push(w); }); }); });
 assert.deepStrictEqual(miss, [], 'palabras sin categoría: ' + miss.join(','));
+// elegir entre 3 palabras, bonus de acción y fin al primer acierto (por defecto)
+var DA = { ages: { jovenes: { name: 'J', levels: { facil: ['correr|acción', 'perro|animal', 'casa|lugar', 'pizza|comida', 'gato|animal', 'tren|transporte', 'sol|naturaleza', 'luna|naturaleza', 'mesa|objeto', 'silla|objeto', 'flor|naturaleza', 'rana|animal'], media: [], dificil: [] } } } };
+function mka() { return new Game(DA, { now: now, rand: function () { return 0; } }); }
+var q = mka(); q.join('a', 'A'); q.join('b', 'B'); q.join('c', 'C');
+assert.strictEqual(q.config.endOn, 'first');
+q.setConfig('a', { mode: 'ffa', level: 'facil', rounds: 1, seconds: 60 }); q.start('a'); var D = q.turn.drawerId, G = ['a','b','c'].filter(function (x) { return x !== D; })[0];
+var ch3 = q.view(D).choices; assert.strictEqual(ch3.length, 3); assert.strictEqual(q.view(G).choices, undefined, 'solo el dibujante ve las opciones');
+assert.strictEqual(q.view(G).word, null);
+var ia = ch3.findIndex(function (c) { return c.bonus; }); if (ia < 0) { q.skip(D); ch3 = q.view(D).choices; ia = ch3.findIndex(function (c) { return c.bonus; }); }
+var wordA = ch3[ia] ? ch3[ia].w : null; if (ia < 0) ia = 0;
+q.begin(D, ia); assert.strictEqual(q.word, ch3[ia].w); assert.strictEqual(q.view(D).bonus, !!ch3[ia].bonus);
+q.guess(G, q.word); assert.strictEqual(q.phase, 'reveal', 'termina al primer acierto'); assert.strictEqual(q.endReason, 'first');
+if (ch3[ia].bonus) { assert.strictEqual(q.correct[G], 30, 'acción ×1,5'); assert.strictEqual(q.scores['p'+D], 15, 'dibujante cobra la mitad'); }
+var q2 = mka(); q2.join('a', 'A'); q2.join('b', 'B'); q2.join('c', 'C'); q2.setConfig('a', { mode: 'ffa', level: 'facil', endOn: 'all' }); q2.start('a'); var D2 = q2.turn.drawerId, G2 = ['a','b','c'].filter(function (x) { return x !== D2; })[0]; q2.begin(D2, 1);
+q2.guess(G2, q2.word); assert.strictEqual(q2.phase, 'draw', 'en modo esperar a todos sigue');
 console.log('game OK');
